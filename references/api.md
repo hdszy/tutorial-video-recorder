@@ -23,14 +23,15 @@ synthesize(text) → mp3 路径          // 单句
 probeDuration(file) → 秒
 ```
 - 音色 `zh-CN-XiaoxiaoNeural`，语速 `-4%`，24kHz/48kbps 单声道。
-- 每段目标时长：`target = gap + max(旁白时长 + 0.45s, 实际操作耗时 + 0.9s)`。
+- 每段时长**录完才知道**：`hold = max(旁白时长 + 0.45s, 实际操作耗时 + 0.9s)`，段的 `start/end` 取墙钟实测值。
+  - 音频轨按实测 `start/end` 拼，**不按计划时长**：否则每段多出的几十~几百毫秒会累积（实测 100 秒的片子能差 1.5 秒）。
   - 操作慢不会吃掉旁白；但 `elapsed` 过大会让画面静止过久，要拆段或减等待。
 
 ## 3. 分段器
 
 ```js
 const seg = createSegmenter(page);
-seg.markStart();                        // 记录起点（内容开始处）
+seg.markStart();                        // 记录起点（内容开始处，紧跟 flashMarker 之后）
 await seg.step({
   narration: '一句普通话',
   caption: '字幕（支持 <b>）',           // null = 用旁白原文；不传 = 同 null
@@ -38,8 +39,12 @@ await seg.step({
   keepHighlight: true,                  // 保留上一段高亮（菜单总览常用）
   run: async () => { /* 操作 */ },
 });
-seg.segments                            // 传给 finishRecording
+seg.segments                            // 传给 finishRecording（带 .sync 元数据）
 ```
+
+`step()` 内部：记录 `t0` → 写字幕 → `run()` → 等够 `hold` → 记录 `tEnd`；
+`start=(t0-anchor)`、`end=(tEnd-anchor)`、`gap=start-上一段end`，**全部是墙钟实测**，音频按这三个数拼。
+`caption` 只写进 `.srt`，默认不画到画面上（见下节）。
 
 ## 4. 教学层
 
@@ -49,9 +54,13 @@ teach.chapter(page, null, null, null);                                          
 teach.chapter(page, '系统名', '演示结束', '一句引导');                                // 片尾
 teach.stamp(page, 'v2026-11-21-baseline');
 teach.step(page, 3, 9);                // 右下角"步骤 3/9"
-teach.caption(page, '文字 <b>强调</b>');
+teach.caption(page, '文字 <b>强调</b>');   // 默认不画；文字仍会进 .srt
+teach.burnCaption(page, true);         // 只有要硬字幕时才打开（打开后别再给播放器 srt）
 teach.clearHighlight(page);
 ```
+
+**为什么默认不烧字幕**：烧进画面的一层 + 播放器加载 `.srt` 的一层 = 画面里两条字幕，字号还不一样。
+字幕交给 `.srt`（小字、可开关、可改），画面只留高亮、步骤徽标、章节卡。
 
 ## 5. 高亮
 
@@ -82,7 +91,10 @@ await scrollHuman(page, 320);                                // 拟人滚动
 ## 7. 同步与合成
 
 ```js
-await flashMarker(page);   // 内容开始前闪一帧品红 #ff00ff（240ms）
+await flashMarker(page);   // 内容开始前闪一屏品红 #ff00ff（480ms，无过渡，返回墙钟时刻）
+await teach.chapter(page, ...); await teach.stamp(page, VER);
+const contentStart = Date.now();
+seg.markStart();           // 记下 contentStart，与 flashMarker 的墙钟一起算 lead
 const result = await finishRecording({
   browser, context, page, outDir, audioSegments: seg.segments,
   name: '系统-角色-主题',
@@ -92,19 +104,31 @@ const result = await finishRecording({
 
 `finishRecording` 内部：
 1. 关 context/browser，取 webm；
-2. `buildAudioTrack` 按分段拼 wav（含 gap）；
-3. `detectFlashStart(webm)` 用 `crop=64:64:900:500,signalstats` 找品红帧；
-4. `trim = flashAt + 0.40s`（检不到则按墙钟估算，日志打 `SYNC-ESTIMATE`）；
-5. ffmpeg 合成：
+2. `buildAudioTrack` 按分段**实测** `gap/target` 拼 wav；
+3. `detectFlash(webm)`：整帧 `signalstats` 找 `Y≈106/U≈202/V≈222` 的连续 ≥6 帧，取最长段起点；
+4. `trim = 闪光起点 + lead`，`lead = (contentStart - flashMarker 墙钟)` **实测值**（旧版写死 0.40s，遇到页面忙会差到 1.3s）；
+5. 片尾按 `contentWall + 0.3s` 截断（`-t`），避免把 close 之后多录的 1 秒乱画面留下；
+6. ffmpeg 合成：
 
 ```
+-ss <trim> -i webm -i wav
 -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -r 25
 -c:a aac -b:a 192k -ar 48000
 -af loudnorm=I=-16:TP=-1.5:LRA=11,apad=whole_dur=<视频时长>
--movflags +faststart
+-t <视频时长> -movflags +faststart
 ```
 
-6. `exportSegments` 出 `.segments.json` 与 `.srt`（剥 HTML 标签，起止各留 0.05/0.15s）。
+7. `exportSegments` 出 `.segments.json` 与 `.srt`（剥 HTML 标签，起止各留 0.05/0.15s）；
+8. 自检：首帧若仍是品红 → `SYNC-WARN`；音视频长度差 >1s → `SYNC-WARN`。
+
+## 7.1 音画对齐核对
+
+```bash
+node scripts/verify-sync.mjs "out/<脚本>/<片名>.mp4" "out/<脚本>/<片名>.segments.json"
+```
+
+比对每段「分镜起点」与成片实测「起音点」：偏差应是一个**常量**（TTS 句首留白，约 +0.2s），范围 ≤0.25s。
+偏差逐段变大 = 音轨被压缩（旧版按计划时长拼接的典型症状，100 秒能差 1.5 秒）。
 
 ## 8. 可选：项目专用适配层
 

@@ -1,7 +1,7 @@
 ---
 name: tutorial-video-recorder
-description: "给任意 Web 项目做教学视频/操作演示录屏时使用：Playwright 驱动真实浏览器录制，Edge TTS 旁白，DOM 教学层（光标/波纹/聚光/字幕条/步骤徽标/章节卡），ffmpeg 合成 1080p25 MP4 + SRT。触发词：录教学视频、录操作演示、做一支操作片、录屏加配音、给系统做培训视频、重录某支视频、批量出视频、把操作流程录成视频。不适用：文生视频/AI 生成画面、真人配音、PR/剪映式非线性剪辑、纯截图文档。"
-version: 2.0.0
+description: "给任意 Web 项目做教学视频/操作演示录屏时使用：Playwright 驱动真实浏览器录制，Edge TTS 旁白，DOM 教学层（光标/波纹/聚光/步骤徽标/章节卡），ffmpeg 合成 1080p25 MP4 + SRT。触发词：录教学视频、录操作演示、做一支操作片、录屏加配音、给系统做培训视频、重录某支视频、批量出视频、把操作流程录成视频。不适用：文生视频/AI 生成画面、真人配音、PR/剪映式非线性剪辑、纯截图文档。"
+version: 2.1.0
 platforms: [windows, macos, linux]
 ---
 
@@ -83,8 +83,21 @@ await context.close(); await browser.close();
 | 转场放在两段之间，不放段首 | 否则每段开头 2–10 秒空白或上一页 |
 | 导航：点菜单 → 校验 URL → 直连兜底 | 点击偶发不生效 |
 | 旁白与画面一一对应 | 说 A 看 B 不合格 |
+| **字幕只出 `.srt`，不烧进画面** | 烧一层 + 播放器加载 srt = 画面里两条字幕 |
+| **段落时长必须用墙钟实测（`start/end`），不许用计划时长拼接音轨** | 每段多出的几十~几百毫秒会累积成片尾失步 |
+| **裁头用「闪光起点 + 实测 lead」** | 写死 `+0.40s` 在不同机器/负载下会差 0.4~1.3 秒 |
 | 日志出现 `SYNC-ESTIMATE` 必须抽帧核对 | 同步帧没检出，口型可能不对 |
+| 交付前跑 `verify-sync.mjs`，偏差范围 ≤0.25s | 逐段变大＝音轨被压缩 |
 | 不合格自己重录，同一支 ≤3 次 | 3 次仍不过写问题清单停手 |
+
+## 字幕与音画同步（两条红线）
+
+**字幕只有一条**：画面里不烧字幕，字幕由 `exportSegments` 出 `.srt`，播放器加载即得小字幕。
+`teach.caption()` 默认什么都不画（只把文字写进 srt）；甲方明确要硬字幕时，录制开始前调一次 `await teach.burnCaption(page, true)`，并**不要**再把 srt 交给播放器。
+
+**音画同源**：音频按每段的**实测墙钟**起点/终点拼，视频按墙钟录，裁头用「品红闪光起点 + 实测闪光到内容的间隔」。
+只要照抄 `createSegmenter` + `flashMarker` 的用法，两支轨就是同一条时间轴；改代码时不要退回"按计划时长拼 + 写死 0.4s"。
+交付前用 `node scripts/verify-sync.mjs "<mp4>" "<segments.json>"` 量化一次：各段起音偏差应为常量（约 +0.2s 的 TTS 起音留白），范围 ≤0.25s。
 
 ## 常用 API（`lib/recorder.mjs`）
 
@@ -95,6 +108,7 @@ const seg = createSegmenter(page); seg.markStart();
 seg.step({ narration, caption, minHold, keepHighlight, run })
 teach.chapter(page, kicker, title, subtitle)    // null,null,null 关闭
 teach.stamp(page, VER); teach.step(page, i, total); teach.caption(page, html)
+teach.burnCaption(page, true)                   // 仅在需要硬字幕时打开
 highlightElement(page, locator, { label, pad, clip, fallback })
 highlightScope(page, selector, [texts], { label })
 highlightByText(page, text, { tag: 'UL', label })
@@ -120,7 +134,7 @@ tutorial-video-recorder/
 ├── SKILL.md
 ├── package.json
 ├── lib/                recorder.mjs（录制/分段/TTS/同步/合成）、overlay.mjs（教学层）
-├── scripts/            check-env.mjs（自检）、demo-record.mjs（22 秒样片）、qa.mjs（质检）
+├── scripts/            check-env.mjs（自检）、demo-record.mjs（22 秒样片）、qa.mjs（质检）、verify-sync.mjs（音画对齐核对）
 ├── templates/新片模板.mjs
 ├── assets/demo.html    自检用本地页面
 └── references/         api.md、pitfalls.md、acceptance.md、porting.md
