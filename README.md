@@ -16,9 +16,9 @@
 产出效果：
 
 - 光标移动、点击波纹、聚光高亮（跟随元素，滚动/重渲染不错位）
-- 字幕条（支持强调色）、右下步骤徽标、片头/片尾章节卡、版本戳
+- 字幕只出 `.srt`（**默认不烧进画面**，避免与播放器字幕叠成"双字幕"；需要硬字幕时用 `teach.burnCaption`）、右下步骤徽标、片头/片尾章节卡、版本戳
 - 中文旁白（Edge TTS，`zh-CN-XiaoxiaoNeural`，语速 -4%）
-- 自动音画同步（品红同步帧 + ffmpeg 检测）
+- 自动音画同步（品红同步帧 + 段落墙钟实测 + ffmpeg 检测；`scripts/verify-sync.mjs` 可量化核对）
 - 输出 `H.264 1920×1080 25fps + AAC`，附 `.srt` 与分镜 `.segments.json`
 
 ## 快速开始
@@ -30,6 +30,7 @@ npm install                 # playwright-core / ffmpeg-static / ffprobe-static /
 
 node scripts/check-env.mjs  # 必须输出 ENV-OK
 node scripts/demo-record.mjs  # 录一支 22 秒自检片（不连任何业务系统）
+node scripts/verify-sync.mjs "out/demo/skill-selfcheck.mp4" "out/demo/skill-selfcheck.segments.json"  # 音画对齐核对
 ```
 
 自检片输出在 `out/demo/skill-selfcheck.mp4`，可以直接打开确认真能出片。
