@@ -1,7 +1,7 @@
 # 移植到任意 Web 项目（10 分钟）
 
 本 skill 不含任何业务假设。`lib/recorder.mjs` 只做"起浏览器 + 录屏 + 配音 + 合成"，页面怎么点由你写。
-下面按"最常卡住的 5 件事"给方案。
+下面按"最常卡住的 8 件事"给方案。
 
 ## 1. 目录与依赖
 
@@ -15,7 +15,7 @@ your-project/
 ```
 
 - 依赖装在**工具目录**即可；`VIDEO_TOOL_ROOT=<该目录>` 可让 skill 的 lib 复用别处的 `node_modules`。
-- 非 Windows：把 `ffmpeg-static` 的二进制名改成 `ffmpeg`（lib 已按路径候选自动找，Linux/macOS 可用 `FFMPEG_PATH` 覆盖）。
+- ffmpeg/ffprobe 按「`FFMPEG_PATH`/`FFPROBE_PATH` → 本地 `node_modules` → PATH」自动解析，Windows/macOS/Linux 都不用改代码或改名二进制。
 
 ## 2. 登录：三种常见形态
 
@@ -72,5 +72,6 @@ Playwright 用 `page.frames()` 拿到子 frame 后照常操作；注意 iframe �
 
 ## 8. 交付前对照
 
-- 分辨率/帧率/音量：`node scripts/qa.mjs "<mp4>"`
-- 人工：`references/acceptance.md` 的 6 项抽帧检查 + 9 维度挑刺
+- 规格/音量/流：`node scripts/qa.mjs "<mp4>"`（竖屏自动按 430×932 校验）
+- 音画对齐：`node scripts/verify-sync.mjs "<mp4>" "<segments.json>"`（每段都要匹配上，范围 ≤0.25s）
+- 人工：`references/acceptance.md` 的 8 项抽帧检查 + 9 维度挑刺

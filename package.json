@@ -1,11 +1,18 @@
 {
   "name": "tutorial-video-recorder",
+  "version": "2.3.0",
   "private": true,
   "type": "module",
-  "description": "通用教学视频录制 Skill：Playwright 录屏 + Edge TTS + 教学层 + ffmpeg 合成",
+  "license": "MIT",
+  "description": "通用教学视频录制 Skill：Playwright 录屏 + Edge TTS + DOM 教学层 + ffmpeg 合成",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "check": "node scripts/check-env.mjs",
-    "demo": "node scripts/demo-record.mjs"
+    "demo": "node scripts/demo-record.mjs",
+    "qa": "node scripts/qa.mjs",
+    "verify-sync": "node scripts/verify-sync.mjs"
   },
   "dependencies": {
     "playwright-core": "^1.65.1",

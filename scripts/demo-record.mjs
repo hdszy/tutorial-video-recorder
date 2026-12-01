@@ -1,4 +1,4 @@
-// 自检：不依赖任何业务系统，录一支 20 秒的 demo 片，证明整条链路可用
+// 自检：不依赖任何业务系统，录一支约 22 秒的 demo 片，证明整条链路可用
 // 用法：node scripts/demo-record.mjs
 import {
   launch, createSegmenter, prewarm, teach, finishRecording, sleep,
@@ -6,12 +6,14 @@ import {
 } from '../lib/recorder.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
 const OUT = path.join(ROOT, 'out', 'demo');
 const PAGE = 'file:///' + path.join(ROOT, 'assets', 'demo.html').replace(/\\/g, '/');
+const VER = 'v' + JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 
 const NARR = [
   '这是一支自检片，用来验证录屏、配音、字幕和合成是否正常。',
@@ -33,7 +35,7 @@ try {
 
   await flashMarker(page);
   await teach.chapter(page, '通用录屏 Skill', '自检', '不依赖业务系统');
-  await teach.stamp(page, 'v1.0.0');
+  await teach.stamp(page, VER);
   const contentStart = Date.now();
   seg.markStart();
   setStepAnchor();
@@ -88,6 +90,12 @@ try {
     name: 'skill-selfcheck', timing: { sessionStart: contextCreated, contentStart, closeAt },
   });
   console.log('DONE', JSON.stringify(result));
+  // 自检必须连音画同步一起过，避免"能出片但声画不对"被当成通过
+  const vs = spawnSync(process.execPath, [path.join(HERE, 'verify-sync.mjs'), result.mp4, result.json], { stdio: 'inherit' });
+  if (vs.status !== 0) {
+    console.error('自检失败：音画同步核对未通过');
+    process.exit(2);
+  }
 } catch (e) {
   console.error('ERROR', e);
   try { await page.screenshot({ path: OUT + '/error.png' }); } catch {}

@@ -1,7 +1,7 @@
 ---
 name: tutorial-video-recorder
-description: "把任意 Web 系统的真实操作录成可交付教学视频：Playwright 驱动 Edge/Chrome 实时录屏，Edge TTS 生成中文旁白，DOM 教学层叠加光标/点击波纹/聚光高亮/步骤徽标/章节卡/版本戳，ffmpeg 按墙钟实测时间轴合成 1920×1080 25fps H.264+AAC，并输出 .srt 字幕与 .segments.json 分镜元数据。适合系统总览、角色操作培训、跨系统/跨端联动、改版后批量重录、移动端 H5 竖屏演示。触发词：录教学视频、录操作演示、做培训/说明视频、录屏加配音、给系统做演示片、重录某支视频、批量出视频、把操作流程录成视频。不适用：文生视频或 AI 生成画面、真人与克隆配音、PR/剪映式后期剪辑与特效包装、纯截图图文文档、浏览器之外的原生 App 或桌面软件。"
-version: 2.2.0
+description: "把任意 Web 系统的真实操作录成可交付教学视频：Playwright 驱动 Edge/Chrome 实时录屏，Edge TTS 生成中文旁白，DOM 教学层叠加光标/点击波纹/聚光高亮/步骤徽标/章节卡/版本戳，ffmpeg 按墙钟实测时间轴合成 H.264+AAC（横屏 1920×1080 25fps / 移动端 430×932），并输出 .srt 字幕与 .segments.json 分镜元数据。适合系统总览、角色操作培训、跨系统/跨端联动、改版后批量重录、移动端 H5 竖屏演示。触发词：录教学视频、录操作演示、做培训/说明视频、录屏加配音、给系统做演示片、重录某支视频、批量出视频、把操作流程录成视频。不适用：文生视频或 AI 生成画面、真人与克隆配音、PR/剪映式后期剪辑与特效包装、纯截图图文文档、浏览器之外的原生 App 或桌面软件。"
+version: 2.3.0
 platforms: [windows, macos, linux]
 ---
 
@@ -17,7 +17,7 @@ platforms: [windows, macos, linux]
 | 维度 | 说明 |
 | --- | --- |
 | 能做 | 系统总览（定位/菜单/核心页面/角色分工）；角色操作全流程（登录 → 列表 → 新增/编辑 → 状态流转 → 导出）；跨系统与双端同屏（左手机右 PC 的双 iframe）；改版后按同一批脚本批量重录；移动端 H5 竖屏（430×932） |
-| 产出 | `<名称>.mp4`（H.264 1920×1080 25fps + AAC）、同名 `.srt`、同名 `.segments.json`（分镜、字幕、时间轴） |
+| 产出 | `<名称>.mp4`（H.264 + AAC，横屏 1920×1080 / 移动端 430×932，25fps）、同名 `.srt`、同名 `.segments.json`（分镜、字幕、时间轴） |
 | 不做 | 文生视频与 AI 生成画面；真人/克隆配音；PR、剪映式非线性剪辑、转场特效、花字包装；纯截图图文文档；浏览器之外的原生 App、桌面软件、终端录屏 |
 | 并发 | 同一时间只录一支——多支并行会抢 CPU/GPU，导致掉帧、TTS 超时与音画失步 |
 
@@ -26,7 +26,7 @@ platforms: [windows, macos, linux]
 | 项 | 要求 |
 | --- | --- |
 | Node | ≥ 18（实测 26.x 也可） |
-| 浏览器 | 本机安装 Microsoft Edge（`channel: 'msedge'`）；改用 Playwright Chromium 时删掉该参数 |
+| 浏览器 | 本机安装 Microsoft Edge（默认 `channel: 'msedge'`）；用 Chrome 时 `channel: 'chrome'`，或传 `executablePath` 指定 |
 | 账号与数据 | 被录系统可访问，有可用测试账号；页面必须有数据（空列表、全 0 卡片录不出内容） |
 | 网络 | 能访问 Edge TTS 在线服务；能访问被录系统及其接口 |
 | 时间 | 实时录制：成片 1 分钟 ≈ 1.5~3 分钟（TTS 命中缓存后更快） |
@@ -127,7 +127,8 @@ await context.close(); await browser.close();
 ## 常用 API（`lib/recorder.mjs`）
 
 ```js
-launch({ outDir, width=1920, height=1080, storageState, blockThirdParty, hide404Toasts })
+launch({ outDir, width=1920, height=1080, storageState,
+         blockThirdParty, blockUrls, hide404Toasts, channel, executablePath })
 prewarm(NARR)                                   // 预生成配音（必须先调）
 const seg = createSegmenter(page); seg.markStart();
 seg.step({ narration, caption, minHold, keepHighlight, run })
@@ -159,7 +160,7 @@ finishRecording({ browser, context, page, outDir, audioSegments, name, timing })
 ## 交付物
 
 ```
-<输出目录>/<系统>-<角色>-<主题>.mp4    1920×1080 / 25fps / H.264 + AAC
+<输出目录>/<系统>-<角色>-<主题>.mp4    1920×1080（移动端 430×932）/ 25fps / H.264 + AAC
 <输出目录>/<同名>.srt
 <输出目录>/<同名>.segments.json
 ```
@@ -171,13 +172,14 @@ tutorial-video-recorder/
 ├── SKILL.md            本文件：能力边界、前置条件、流程、红线、排障
 ├── package.json        依赖与 npm scripts（check / demo）
 ├── lib/
+│   ├── paths.mjs       工具根目录与 ffmpeg/ffprobe 解析（离线脚本共用）
 │   ├── recorder.mjs    启动/分段/TTS/同步帧/ffmpeg 合成（核心）
 │   └── overlay.mjs     教学层：光标/波纹/聚光/步骤徽标/章节卡/版本戳（字幕默认不画）
 ├── scripts/
 │   ├── check-env.mjs   环境自检（必须 ENV-OK）
-│   ├── demo-record.mjs 22 秒自检片（本地页面，零业务依赖）
-│   ├── qa.mjs          规格/音量/关键抽帧
-│   └── verify-sync.mjs 音画对齐核对（偏差范围 ≤0.25s）
+│   ├── demo-record.mjs 约 22 秒自检片（本地页面，零业务依赖，含音画同步核对）
+│   ├── qa.mjs          规格/流/音量/时长一致性 + 关键抽帧
+│   └── verify-sync.mjs 音画对齐核对（逐段一对一匹配，偏差范围 ≤0.25s）
 ├── templates/新片模板.mjs
 ├── assets/demo.html    自检用本地页面
 └── references/
@@ -189,6 +191,7 @@ tutorial-video-recorder/
 
 ## 变更记录
 
+- **2.3.0** 全面审计修复：`paths.mjs` 统一解析 ffmpeg/ffprobe（win/mac/linux、arm64，找不到回退 PATH）；TTS 半截文件不再当缓存、临时 wav 自动清理；SRT 修毫秒进位与跨段重叠；同步帧改取"最长连续段"；录屏墙钟改从 context 创建时起算；`selectOption` 兼容 Element Plus/TDesign/AntD；`qa.mjs` 增查分辨率/帧率/字幕流/音视频时长一致性；`verify-sync.mjs` 改一对一匹配、缺段判失败；`check-env.mjs` 适配 Node 18 与多平台；文档去项目化并对齐质检口径。
 - **2.2.0** 完善 skill 描述：补齐能力边界、前置条件与成本、典型场景、排障索引；统一本文件与 README 的口径（`pitfalls` 16 条、补齐 `verify-sync`）。
 - **2.1.0** 字幕默认不烧进画面（避免与播放器字幕叠成双字幕）；段落计时与裁头改用墙钟实测（修累计失步）；新增 `scripts/verify-sync.mjs`。
 - **2.0.0** 首个公开版：录制核心、教学层、自检片、质检脚本、移植指南。

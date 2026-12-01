@@ -1,6 +1,6 @@
 # tutorial-video-recorder
 
-> 通用教学视频录制工具包：**Playwright 驱动真实浏览器录屏 + Edge TTS 旁白 + DOM 教学增强层 + ffmpeg 合成**，产出 1080p25 MP4 + SRT。
+> 通用教学视频录制工具包：**Playwright 驱动真实浏览器录屏 + Edge TTS 旁白 + DOM 教学增强层 + ffmpeg 合成**，产出 1080p25 MP4 + SRT（移动端 430×932 竖屏）。
 > 不依赖任何业务系统，可用于任意 Web 项目的操作演示、角色培训、系统总览。
 
 ![screenshot](docs/screenshot.png)
@@ -19,7 +19,7 @@
 - 字幕只出 `.srt`（**默认不烧进画面**，避免与播放器字幕叠成"双字幕"；需要硬字幕时用 `teach.burnCaption`）、右下步骤徽标、片头/片尾章节卡、版本戳
 - 中文旁白（Edge TTS，`zh-CN-XiaoxiaoNeural`，语速 -4%）
 - 自动音画同步（品红同步帧 + 段落墙钟实测 + ffmpeg 检测；`scripts/verify-sync.mjs` 可量化核对）
-- 输出 `H.264 1920×1080 25fps + AAC`，附 `.srt` 与分镜 `.segments.json`
+- 输出 `H.264 1920×1080 25fps + AAC`（移动端 `430×932`），附 `.srt` 与分镜 `.segments.json`
 
 ## 快速开始
 
@@ -36,7 +36,7 @@ node scripts/verify-sync.mjs "out/demo/skill-selfcheck.mp4" "out/demo/skill-self
 自检片输出在 `out/demo/skill-selfcheck.mp4`，可以直接打开确认真能出片。
 
 > 需要本机安装 Microsoft Edge（Playwright 用 `channel: 'msedge'`）。
-> 若用 Playwright 自带 Chromium，把 `lib/recorder.mjs` 里的 `channel: 'msedge'` 删掉即可。
+> 用 Chrome 时改为 `launch({ channel: 'chrome' })`，或用 `executablePath` 指定浏览器。
 
 ## 作为 Agent Skill 使用
 
@@ -63,12 +63,13 @@ node scripts/verify-sync.mjs "out/demo/skill-selfcheck.mp4" "out/demo/skill-self
 
 ```
 SKILL.md                 Agent Skill 定义（何时用/流程/硬约束）
+lib/paths.mjs            工具根目录与 ffmpeg/ffprobe 解析（离线脚本共用）
 lib/recorder.mjs         录制核心：启动、分段、TTS、同步帧、ffmpeg 合成
 lib/overlay.mjs          教学层：光标/波纹/聚光/字幕条/步骤徽标/章节卡/版本戳
 scripts/check-env.mjs    环境自检
-scripts/demo-record.mjs  22 秒自检片（本地 demo.html，无业务依赖）
-scripts/qa.mjs           自动质检（分辨率/帧率/时长/音量 + 抽帧）
-scripts/verify-sync.mjs  音画对齐核对（逐段起音 vs 分镜，偏差范围 ≤0.25s）
+scripts/demo-record.mjs  约 22 秒自检片（本地 demo.html，无业务依赖，含同步核对）
+scripts/qa.mjs           自动质检（编码/分辨率/帧率/字幕流/时长/音量 + 抽帧）
+scripts/verify-sync.mjs  音画对齐核对（逐段一对一匹配，偏差范围 ≤0.25s）
 templates/新片模板.mjs    通用分镜骨架
 assets/demo.html         自检用本地页面
 references/api.md        API、参数、合成命令、时长公式
