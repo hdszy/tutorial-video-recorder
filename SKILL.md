@@ -1,7 +1,7 @@
 ---
 name: tutorial-video-recorder
-description: "给任意 Web 项目做教学视频/操作演示录屏时使用：Playwright 驱动真实浏览器录制，Edge TTS 旁白，DOM 教学层（光标/波纹/聚光/步骤徽标/章节卡），ffmpeg 合成 1080p25 MP4 + SRT。触发词：录教学视频、录操作演示、做一支操作片、录屏加配音、给系统做培训视频、重录某支视频、批量出视频、把操作流程录成视频。不适用：文生视频/AI 生成画面、真人配音、PR/剪映式非线性剪辑、纯截图文档。"
-version: 2.1.0
+description: "把任意 Web 系统的真实操作录成可交付教学视频：Playwright 驱动 Edge/Chrome 实时录屏，Edge TTS 生成中文旁白，DOM 教学层叠加光标/点击波纹/聚光高亮/步骤徽标/章节卡/版本戳，ffmpeg 按墙钟实测时间轴合成 1920×1080 25fps H.264+AAC，并输出 .srt 字幕与 .segments.json 分镜元数据。适合系统总览、角色操作培训、跨系统/跨端联动、改版后批量重录、移动端 H5 竖屏演示。触发词：录教学视频、录操作演示、做培训/说明视频、录屏加配音、给系统做演示片、重录某支视频、批量出视频、把操作流程录成视频。不适用：文生视频或 AI 生成画面、真人与克隆配音、PR/剪映式后期剪辑与特效包装、纯截图图文文档、浏览器之外的原生 App 或桌面软件。"
+version: 2.2.0
 platforms: [windows, macos, linux]
 ---
 
@@ -9,13 +9,37 @@ platforms: [windows, macos, linux]
 
 把"某个网页系统怎么用"变成一支能交付的教学片。**画面是真实页面实时操作**，声音是 Edge TTS，节奏在录制时一次成型（没有剪辑环节）。
 
-零业务依赖：本 skill 自带 `lib/`（录制/教学层）、`scripts/`（自检/质检）、`templates/`（分镜骨架）。
+零业务依赖：本 skill 自带 `lib/`（录制/教学层）、`scripts/`（自检/质检/同步核对）、`templates/`（分镜骨架）。
 `node scripts/demo-record.mjs` 会用本地 `assets/demo.html` 录一支 22 秒自检片，证明链路可用（不连任何业务系统）。
 
-## 何时用 / 不用
+## 能力与边界
 
-**用**：任意 Web 系统（Vue/React/Element/TDesign/原生）的操作演示、角色分片、系统总览、跨系统联动、改版后重录。
-**不用**：虚拟数字人、真人配音、转场特效包装、"文字生成视频"。
+| 维度 | 说明 |
+| --- | --- |
+| 能做 | 系统总览（定位/菜单/核心页面/角色分工）；角色操作全流程（登录 → 列表 → 新增/编辑 → 状态流转 → 导出）；跨系统与双端同屏（左手机右 PC 的双 iframe）；改版后按同一批脚本批量重录；移动端 H5 竖屏（430×932） |
+| 产出 | `<名称>.mp4`（H.264 1920×1080 25fps + AAC）、同名 `.srt`、同名 `.segments.json`（分镜、字幕、时间轴） |
+| 不做 | 文生视频与 AI 生成画面；真人/克隆配音；PR、剪映式非线性剪辑、转场特效、花字包装；纯截图图文文档；浏览器之外的原生 App、桌面软件、终端录屏 |
+| 并发 | 同一时间只录一支——多支并行会抢 CPU/GPU，导致掉帧、TTS 超时与音画失步 |
+
+## 前置条件与成本
+
+| 项 | 要求 |
+| --- | --- |
+| Node | ≥ 18（实测 26.x 也可） |
+| 浏览器 | 本机安装 Microsoft Edge（`channel: 'msedge'`）；改用 Playwright Chromium 时删掉该参数 |
+| 账号与数据 | 被录系统可访问，有可用测试账号；页面必须有数据（空列表、全 0 卡片录不出内容） |
+| 网络 | 能访问 Edge TTS 在线服务；能访问被录系统及其接口 |
+| 时间 | 实时录制：成片 1 分钟 ≈ 1.5~3 分钟（TTS 命中缓存后更快） |
+| 体积 | 1080p 成片约 5~10 MB/分钟（静态页面偏小、动画多偏大），录制过程另占临时空间（webm/wav） |
+| 磁盘 | 预留 ≥ 3 倍成片体积的临时空间；`out/cache/tts` 会长期累积配音缓存 |
+
+## 典型场景
+
+- **系统总览**：3~5 分钟讲清系统定位、菜单结构、核心页面与角色分工，适合培训开场。
+- **角色分片**：一个岗位一支（管理员 / 经办人 / 审核人），按真实业务链路走完整流程。
+- **联动片**：两个系统或 PC + 移动端同屏，演示同一单据在两端的状态与流转。
+- **批量重录**：系统改版后按同一批脚本重录，产出与旧片同名同结构，可直接替换交付。
+- **什么时候不要用**：需要人出镜讲解、需要电影感转场与包装、想用一句话生成画面、要录的不是浏览器页面。
 
 ## 一次性准备（3 分钟）
 
@@ -71,6 +95,7 @@ await context.close(); await browser.close();
 
 ### 4. 质检
 `node scripts/qa.mjs "<mp4>"` + 抽 6~10 帧人工看（标准见 `references/acceptance.md`）。
+再跑 `node scripts/verify-sync.mjs "<mp4>" "<segments.json>"`：偏差范围必须 ≤0.25s。
 
 ### 5. 交付
 `mp4` + `srt` 放你的交付目录；`segments.json` 留档（便于改字幕/补录）。
@@ -119,6 +144,18 @@ finishRecording({ browser, context, page, outDir, audioSegments, name, timing })
 ```
 细节：`references/api.md`；坑：`references/pitfalls.md`；移植到新项目：`references/porting.md`。
 
+## 出片不对，先看哪里
+
+| 现象 | 先查 |
+| --- | --- |
+| 画面里两层字幕 | 是否同时开了 `burnCaption` 又外挂 `.srt`（只留一个） |
+| 越到片尾越不同步 | 是否退回"计划时长拼音轨 / 写死裁头"；跑 `verify-sync.mjs` 看偏差是否逐段变大 |
+| 片头一片品红 | 同步帧没裁干净：核对 `detectFlash` 的 `lead` 与 `trim` |
+| 页面空白、骨架屏、0 数据 | 第 1 步探测不足；等首卡非 0 或表格有行再开录 |
+| 抽帧有红框、404、错误 toast | 接口报错被录进去：先修系统，或确认 `hide404Toasts` |
+| 旁白断句别扭 | 拆短旁白句；改文本会重新合成（缓存按文本 md5） |
+| 配音整段缺失 | 检查 `prewarm` 是否在录制前调用、Edge TTS 网络是否可达 |
+
 ## 交付物
 
 ```
@@ -131,11 +168,27 @@ finishRecording({ browser, context, page, outDir, audioSegments, name, timing })
 
 ```
 tutorial-video-recorder/
-├── SKILL.md
-├── package.json
-├── lib/                recorder.mjs（录制/分段/TTS/同步/合成）、overlay.mjs（教学层）
-├── scripts/            check-env.mjs（自检）、demo-record.mjs（22 秒样片）、qa.mjs（质检）、verify-sync.mjs（音画对齐核对）
+├── SKILL.md            本文件：能力边界、前置条件、流程、红线、排障
+├── package.json        依赖与 npm scripts（check / demo）
+├── lib/
+│   ├── recorder.mjs    启动/分段/TTS/同步帧/ffmpeg 合成（核心）
+│   └── overlay.mjs     教学层：光标/波纹/聚光/步骤徽标/章节卡/版本戳（字幕默认不画）
+├── scripts/
+│   ├── check-env.mjs   环境自检（必须 ENV-OK）
+│   ├── demo-record.mjs 22 秒自检片（本地页面，零业务依赖）
+│   ├── qa.mjs          规格/音量/关键抽帧
+│   └── verify-sync.mjs 音画对齐核对（偏差范围 ≤0.25s）
 ├── templates/新片模板.mjs
 ├── assets/demo.html    自检用本地页面
-└── references/         api.md、pitfalls.md、acceptance.md、porting.md
+└── references/
+    ├── api.md          API、参数、合成命令、时长公式
+    ├── pitfalls.md     16 条实战坑与解法
+    ├── acceptance.md   质检标准、交付清单、失败恢复
+    └── porting.md      移植到任意 Web 项目（框架选择器/登录/验证码/iframe）
 ```
+
+## 变更记录
+
+- **2.2.0** 完善 skill 描述：补齐能力边界、前置条件与成本、典型场景、排障索引；统一本文件与 README 的口径（`pitfalls` 16 条、补齐 `verify-sync`）。
+- **2.1.0** 字幕默认不烧进画面（避免与播放器字幕叠成双字幕）；段落计时与裁头改用墙钟实测（修累计失步）；新增 `scripts/verify-sync.mjs`。
+- **2.0.0** 首个公开版：录制核心、教学层、自检片、质检脚本、移植指南。

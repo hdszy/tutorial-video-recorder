@@ -47,7 +47,10 @@ node scripts/verify-sync.mjs "out/demo/skill-selfcheck.mp4" "out/demo/skill-self
 <skills-root>/tutorial-video-recorder/SKILL.md
 ```
 
-触发词：「录教学视频」「录操作演示」「给系统做培训视频」「重录某支片」「批量出视频」。
+触发词：「录教学视频」「录操作演示」「给系统做培训视频」「重录某支片」「批量出视频」「把操作流程录成视频」。
+
+不适用：文生视频/AI 生成画面、真人或克隆配音、PR/剪映式后期剪辑与特效包装、纯截图图文、浏览器之外的原生 App 或桌面软件。
+产出固定三件套：`.mp4`（1920×1080 25fps H.264+AAC）、同名 `.srt`、同名 `.segments.json`（分镜与时间轴）。
 
 ## 写一支自己的片（4 步）
 
@@ -65,10 +68,11 @@ lib/overlay.mjs          教学层：光标/波纹/聚光/字幕条/步骤徽标
 scripts/check-env.mjs    环境自检
 scripts/demo-record.mjs  22 秒自检片（本地 demo.html，无业务依赖）
 scripts/qa.mjs           自动质检（分辨率/帧率/时长/音量 + 抽帧）
+scripts/verify-sync.mjs  音画对齐核对（逐段起音 vs 分镜，偏差范围 ≤0.25s）
 templates/新片模板.mjs    通用分镜骨架
 assets/demo.html         自检用本地页面
 references/api.md        API、参数、合成命令、时长公式
-references/pitfalls.md   14 条实战坑与解法
+references/pitfalls.md   16 条实战坑与解法
 references/acceptance.md 质检标准、交付清单、失败恢复
 references/porting.md    移植到任意 Web 项目（框架选择器/登录/验证码/iframe）
 ```
@@ -79,6 +83,8 @@ references/porting.md    移植到任意 Web 项目（框架选择器/登录/验
 - 配音是 TTS，不是真人；情感和断句不如真人。
 - 没有非线性剪辑：节奏靠"分段时长控制 + 段间转场"一次成型。
 - 仅支持 Chromium 系（Edge/Chrome）；不支持 Firefox/Safari 录制。
+- 只录浏览器页面（含移动端 H5 竖屏）；原生 App、桌面软件、终端不在范围内。
+- 录制是实时的、一支一支串行；并行会抢 CPU/GPU，导致掉帧、TTS 超时与音画失步。
 
 ## 许可
 
